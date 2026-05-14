@@ -174,6 +174,30 @@ CLI flags (`--force`, `--dry-run`, `--verbose`, `--config`) override config valu
 - Every failure logged with file path and reason
 - `status` command lets users review failures later
 
+## Run History
+
+The `status` command reads run history from `ebook_management/run_history.json`:
+
+```json
+{
+  "last_run": "2026-05-14T15:32:00",
+  "total_imported": 1247,
+  "total_skipped": 38,
+  "total_failed": 3,
+  "recent_failures": [
+    {
+      "date": "2026-05-14T15:32:00",
+      "file": "book.pdf",
+      "reason": "Corrupt file, no metadata extractable"
+    }
+  ]
+}
+```
+
+- Updated at the end of each `import` run
+- `recent_failures` capped at 50 entries (FIFO)
+- Written atomically (write to temp file, then rename)
+
 ## Testing
 
 | Module | Type | What |
@@ -198,3 +222,10 @@ CLI flags (`--force`, `--dry-run`, `--verbose`, `--config`) override config valu
 - `typer` — CLI framework
 - `pytest` — test runner (dev dependency)
 - `pdfplumber` or `PyPDF2` — PDF text extraction for ISBN parsing
+
+**from user**
+## SOURCES OF TRUTH
+- https://manual.calibre-ebook.com/develop.html#using-calibre-in-your-projects
+- https://manual.calibre-ebook.com/develop.html#api-documentation-for-various-parts-of-calibre
+- https://github.com/jgeldart/pycalibre/tree/main
+- Do verify if these sources will help you  with  your job

@@ -1,4 +1,5 @@
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -12,6 +13,20 @@ from ebook_management.importer import import_book, ImportResult
 from ebook_management.bibtex import export_bibtex
 
 app = typer.Typer()
+
+
+def _setup_calibre() -> None:
+    sys.extensions_location = "/usr/lib/calibre/calibre/plugins"
+    sys.resources_location = "/usr/share/calibre"
+    for p in [
+        "/usr/lib/calibre",
+        "/usr/bin",
+        "/usr/lib/python3/dist-packages",
+        "/usr/local/lib/python3.14/dist-packages",
+        "/usr/lib/python3.14/dist-packages",
+    ]:
+        if p not in sys.path:
+            sys.path.insert(0, p)
 HISTORY_PATH = Path(__file__).parent / "run_history.json"
 MAX_FAILURES = 50
 
@@ -66,6 +81,7 @@ def import_books(
     if dry_run:
         library = None
     else:
+        _setup_calibre()
         from calibre.library import db
         library = db(str(config.library)).new_api
 

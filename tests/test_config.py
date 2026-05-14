@@ -63,3 +63,72 @@ source = "D:\\\\Books"
         with pytest.raises(ValueError):
             load_config(Path(f.name))
     Path(f.name).unlink()
+
+
+def test_load_config_with_bibtex_section():
+    toml_str = """
+[paths]
+source = "D:\\\\Books"
+library = "D:\\\\Calibre_library"
+
+[formats]
+include = ["epub", "pdf"]
+
+[metadata]
+isbn_scan_pages = 5
+critical_fields = ["title", "author", "isbn"]
+
+[logging]
+level = "INFO"
+file = "ebook_import.log"
+
+[bibtex]
+enabled = true
+output_path = "/custom/path/lib.bib"
+"""
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".toml", delete=False) as f:
+        f.write(toml_str)
+        f.flush()
+        config = load_config(Path(f.name))
+    Path(f.name).unlink()
+    assert config.bibtex_enabled is True
+    assert config.bibtex_output_path == Path("/custom/path/lib.bib")
+
+
+def test_load_config_bibtex_defaults():
+    """Config without [bibtex] section gets defaults: enabled=True, output_path=None."""
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".toml", delete=False) as f:
+        f.write(VALID_TOML)
+        f.flush()
+        config = load_config(Path(f.name))
+    Path(f.name).unlink()
+    assert config.bibtex_enabled is True
+    assert config.bibtex_output_path is None
+
+
+def test_load_config_bibtex_disabled():
+    toml_str = """
+[paths]
+source = "D:\\\\Books"
+library = "D:\\\\Calibre_library"
+
+[formats]
+include = ["epub"]
+
+[metadata]
+isbn_scan_pages = 5
+critical_fields = ["title", "author", "isbn"]
+
+[logging]
+level = "INFO"
+file = "ebook_import.log"
+
+[bibtex]
+enabled = false
+"""
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".toml", delete=False) as f:
+        f.write(toml_str)
+        f.flush()
+        config = load_config(Path(f.name))
+    Path(f.name).unlink()
+    assert config.bibtex_enabled is False

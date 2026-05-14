@@ -12,6 +12,8 @@ class Config:
     critical_fields: list[str]
     log_level: str
     log_file: str
+    bibtex_enabled: bool = True
+    bibtex_output_path: Path | None = None
 
 
 def load_config(path: Path = Path("config.toml")) -> Config:
@@ -33,6 +35,11 @@ def load_config(path: Path = Path("config.toml")) -> Config:
     metadata = data["metadata"]
     logging_cfg = data["logging"]
 
+    bibtex_cfg = data.get("bibtex", {})
+    bibtex_enabled = bibtex_cfg.get("enabled", True)
+    raw_bibtex_path = bibtex_cfg.get("output_path")
+    bibtex_output_path = Path(raw_bibtex_path) if raw_bibtex_path else None
+
     return Config(
         source=Path(paths["source"]),
         library=Path(paths["library"]),
@@ -41,4 +48,6 @@ def load_config(path: Path = Path("config.toml")) -> Config:
         critical_fields=metadata["critical_fields"],
         log_level=logging_cfg["level"],
         log_file=logging_cfg["file"],
+        bibtex_enabled=bibtex_enabled,
+        bibtex_output_path=bibtex_output_path,
     )

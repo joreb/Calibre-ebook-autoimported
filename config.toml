@@ -12,3 +12,7 @@ critical_fields = ["title", "author", "isbn"]
 [logging]
 level = "INFO"
 file = "ebook_import.log"
+
+[bibtex]
+enabled = true
+# output_path = "/path/to/lib.bib"   # optional, defaults to {library}/lib.bib

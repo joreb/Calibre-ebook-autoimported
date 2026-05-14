@@ -71,7 +71,16 @@ def import_books(
     failed = 0
     failures: list[dict] = []
 
-    books = list(scan_books(config.source, formats, library, force))
+    def _scan_progress(i: int, total: int, fp: Path) -> None:
+        if verbose:
+            typer.echo(f"  Scanning [{i + 1}/{total}] {fp.name}")
+        elif (i + 1) % 50 == 0 or i + 1 == total:
+            typer.echo(f"\r  Scanned {i + 1}/{total} files...", nl=False)
+
+    books = list(scan_books(config.source, formats, library, force,
+        on_progress=_scan_progress,
+    ))
+    typer.echo("")  # newline after progress
     total = len(books)
 
     for i, book in enumerate(books):

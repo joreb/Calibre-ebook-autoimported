@@ -16,6 +16,28 @@ def test_compute_hash_returns_sha256():
     assert len(result) == 64
 
 
+def test_compute_hash_streaming_small_chunks():
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False) as f:
+        f.write("hello world")
+        f.flush()
+        result = compute_hash(Path(f.name), chunk_size=4)
+    Path(f.name).unlink()
+    expected = hashlib.sha256(b"hello world").hexdigest()
+    assert result == expected
+    assert len(result) == 64
+
+
+def test_compute_hash_large_file():
+    with tempfile.NamedTemporaryFile(mode="wb", suffix=".bin", delete=False) as f:
+        f.write(b"A" * 200000)
+        f.flush()
+        result = compute_hash(Path(f.name), chunk_size=4096)
+    Path(f.name).unlink()
+    expected = hashlib.sha256(b"A" * 200000).hexdigest()
+    assert result == expected
+    assert len(result) == 64
+
+
 def test_filter_by_format_includes_supported():
     files = [
         Path("/tmp/a.epub"),

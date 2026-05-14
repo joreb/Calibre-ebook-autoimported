@@ -1,6 +1,6 @@
 [paths]
-source = "D:\\Books"
-library = "D:\\Calibre_library"
+source = "/mnt/d/Books"
+library = "/mnt/d/Calibre_library"
 
 [formats]
 include = ["epub", "pdf", "mobi", "azw3", "djvu", "fb2", "lit", "txt", "html"]

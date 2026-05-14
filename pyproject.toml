@@ -1,0 +1,12 @@
+[project]
+name = "ebook-management"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "pdfplumber>=0.11.9",
+    "pycalibre>=0.1.0",
+    "pytest>=9.0.3",
+    "typer>=0.25.1",
+]

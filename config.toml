@@ -1,0 +1,14 @@
+[paths]
+source = "D:\\Books"
+library = "D:\\Calibre_library"
+
+[formats]
+include = ["epub", "pdf", "mobi", "azw3", "djvu", "fb2", "lit", "txt", "html"]
+
+[metadata]
+isbn_scan_pages = 5
+critical_fields = ["title", "author", "isbn"]
+
+[logging]
+level = "INFO"
+file = "ebook_import.log"

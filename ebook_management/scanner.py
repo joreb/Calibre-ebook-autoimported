@@ -38,8 +38,4 @@ def scan_books(
             hash=compute_hash(file_path),
         )
 
-        if not force and library is not None:
-            if library.has_book(book):
-                continue
-
         yield book

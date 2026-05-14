@@ -77,11 +77,10 @@ def test_scan_books_yields_books_for_supported_files(tmp_path: Path):
     assert formats == {"epub", "pdf", "mobi"}
 
 
-def test_scan_books_skips_existing_when_not_forced(tmp_path: Path):
+def test_scan_books_yields_all_when_library_present(tmp_path: Path):
     (tmp_path / "book1.epub").write_text("epub content")
 
     mock_library = MagicMock()
-    mock_library.has_book.return_value = True
 
     books = list(scan_books(
         source=tmp_path,
@@ -90,14 +89,13 @@ def test_scan_books_skips_existing_when_not_forced(tmp_path: Path):
         force=False,
     ))
 
-    assert len(books) == 0
+    assert len(books) == 1
 
 
-def test_scan_books_force_ignores_existing(tmp_path: Path):
+def test_scan_books_force_yields_all(tmp_path: Path):
     (tmp_path / "book1.epub").write_text("epub content")
 
     mock_library = MagicMock()
-    mock_library.has_book.return_value = True
 
     books = list(scan_books(
         source=tmp_path,

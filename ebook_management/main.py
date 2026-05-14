@@ -9,6 +9,7 @@ from ebook_management.scanner import scan_books
 from ebook_management.metadata import extract_metadata
 from ebook_management.enricher import enrich_metadata
 from ebook_management.importer import import_book, ImportResult
+from ebook_management.bibtex import export_bibtex
 
 app = typer.Typer()
 HISTORY_PATH = Path(__file__).parent / "run_history.json"
@@ -47,9 +48,12 @@ def import_books(
     dry_run: bool = typer.Option(False, "--dry-run", help="Scan only, no writes"),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Per-file progress"),
     config_path: Path = typer.Option(Path("config.toml"), "--config"),
+    bibtex: bool | None = typer.Option(None, "--bibtex/--no-bibtex", help="Export BibTeX file (default: from config)"),
 ):
     config = load_config(config_path)
     setup_logging(config)
+
+    do_bibtex = bibtex if bibtex is not None else config.bibtex_enabled
 
     if not config.source.exists():
         typer.echo(f"Error: source folder not found: {config.source}", err=True)
@@ -70,6 +74,7 @@ def import_books(
     skipped = 0
     failed = 0
     failures: list[dict] = []
+    successful_books: list = []
 
     def _scan_progress(i: int, total: int, fp: Path) -> None:
         if verbose:
@@ -95,11 +100,14 @@ def import_books(
             if verbose:
                 typer.echo(f"  -> {status}")
             imported += 1
+            if metadata.has_critical_fields:
+                successful_books.append((book, metadata))
             continue
 
         result = import_book(book, metadata, library)
         if result == ImportResult.SUCCESS:
             imported += 1
+            successful_books.append((book, metadata))
         elif result == ImportResult.SKIPPED:
             skipped += 1
             if verbose:
@@ -116,6 +124,14 @@ def import_books(
 
     if not dry_run:
         _save_history(imported, skipped, failed, failures)
+
+    if do_bibtex:
+        output_path = config.bibtex_output_path or config.library / "lib.bib"
+        if dry_run:
+            typer.echo(f"Would export {len(successful_books)} BibTeX entries to {output_path}")
+        elif successful_books:
+            export_bibtex(successful_books, output_path)
+            typer.echo(f"Exported {len(successful_books)} BibTeX entries to {output_path}")
 
     typer.echo(f"Imported: {imported}, Skipped: {skipped}, Failed: {failed}")
 

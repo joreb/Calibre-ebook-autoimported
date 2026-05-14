@@ -1,6 +1,134 @@
-def main():
-    print("Hello from ebook-management!")
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+import typer
+from ebook_management.config import load_config
+from ebook_management.logging_setup import setup_logging
+from ebook_management.scanner import scan_books
+from ebook_management.metadata import extract_metadata
+from ebook_management.enricher import enrich_metadata
+from ebook_management.importer import import_book, ImportResult
+
+app = typer.Typer()
+HISTORY_PATH = Path(__file__).parent / "run_history.json"
+MAX_FAILURES = 50
+
+
+def _load_history() -> dict:
+    if HISTORY_PATH.exists():
+        return json.loads(HISTORY_PATH.read_text(encoding="utf-8"))
+    return {}
+
+
+def _save_history(
+    imported: int,
+    skipped: int,
+    failed: int,
+    failures: list[dict],
+) -> None:
+    existing = _load_history()
+    all_failures = existing.get("recent_failures", []) + failures
+    history = {
+        "last_run": datetime.now(timezone.utc).isoformat(),
+        "total_imported": imported + existing.get("total_imported", 0),
+        "total_skipped": skipped + existing.get("total_skipped", 0),
+        "total_failed": failed + existing.get("total_failed", 0),
+        "recent_failures": all_failures[-MAX_FAILURES:],
+    }
+    tmp_path = HISTORY_PATH.with_suffix(".tmp")
+    tmp_path.write_text(json.dumps(history, indent=2), encoding="utf-8")
+    tmp_path.rename(HISTORY_PATH)
+
+
+@app.command(name="import")
+def import_books(
+    force: bool = typer.Option(False, "--force", help="Re-import all files"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Scan only, no writes"),
+    verbose: bool = typer.Option(False, "--verbose", "-v", help="Per-file progress"),
+    config_path: Path = typer.Option(Path("config.toml"), "--config"),
+):
+    config = load_config(config_path)
+    setup_logging(config)
+
+    if not config.source.exists():
+        typer.echo(f"Error: source folder not found: {config.source}", err=True)
+        raise typer.Exit(code=1)
+
+    if not dry_run and not config.library.exists():
+        typer.echo(f"Error: calibre library not found: {config.library}", err=True)
+        raise typer.Exit(code=1)
+
+    if dry_run:
+        library = None
+    else:
+        from calibre.library import db
+        library = db(str(config.library)).new_api
+
+    formats = set(config.include_formats)
+    imported = 0
+    skipped = 0
+    failed = 0
+    failures: list[dict] = []
+
+    books = list(scan_books(config.source, formats, library, force))
+    total = len(books)
+
+    for i, book in enumerate(books):
+        if verbose:
+            typer.echo(f"[{i + 1}/{total}] {book.path.name}")
+
+        metadata = extract_metadata(book, config.isbn_scan_pages)
+        metadata = enrich_metadata(metadata, library, config.critical_fields)
+
+        if dry_run:
+            status = "would import" if metadata.has_critical_fields else "missing metadata"
+            if verbose:
+                typer.echo(f"  -> {status}")
+            imported += 1
+            continue
+
+        result = import_book(book, metadata, library)
+        if result == ImportResult.SUCCESS:
+            imported += 1
+        elif result == ImportResult.SKIPPED:
+            skipped += 1
+            if verbose:
+                typer.echo("  -> skipped (already in library)")
+        else:
+            failed += 1
+            failures.append({
+                "date": datetime.now(timezone.utc).isoformat(),
+                "file": str(book.path),
+                "reason": "import failed",
+            })
+            if verbose:
+                typer.echo("  -> FAILED")
+
+    if not dry_run:
+        _save_history(imported, skipped, failed, failures)
+
+    typer.echo(f"Imported: {imported}, Skipped: {skipped}, Failed: {failed}")
+
+
+@app.command()
+def status():
+    history = _load_history()
+    if not history:
+        typer.echo("No import history yet. Run 'import' first.")
+        return
+
+    typer.echo(f"  Last run:      {history.get('last_run', 'unknown')}")
+    typer.echo(f"  Total imported: {history.get('total_imported', 0)}")
+    typer.echo(f"  Total skipped:  {history.get('total_skipped', 0)}")
+    typer.echo(f"  Total failed:   {history.get('total_failed', 0)}")
+
+    failures = history.get("recent_failures", [])
+    if failures:
+        typer.echo("\n  Recent failures:")
+        for f in failures[-5:]:
+            typer.echo(f"    {f['date']}  {f['file']}  {f['reason']}")
 
 
 if __name__ == "__main__":
-    main()
+    app()

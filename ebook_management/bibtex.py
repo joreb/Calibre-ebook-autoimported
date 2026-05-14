@@ -1,10 +1,9 @@
 import re
 from pathlib import Path
+
+from pybtex.database import BibliographyData, Entry, Person
+
 from ebook_management.models import Book, Metadata
-
-
-def bibtex_escape(text: str) -> str:
-    return "{" + text + "}"
 
 
 def _sanitize_key(text: str) -> str:
@@ -26,32 +25,41 @@ def _make_entry_key(metadata: Metadata, book: Book) -> str:
     return f"book_{book.hash[:8]}"
 
 
-def format_single_entry(metadata: Metadata, book: Book) -> str:
-    entry_key = _make_entry_key(metadata, book)
-    lines = [f"@book{{{entry_key},"]
+def _make_entry(metadata: Metadata, book: Book) -> Entry:
+    fields: dict[str, str] = {"howpublished": f"{book.format} ebook"}
+    persons: dict[str, list[Person]] = {}
 
     if metadata.title:
-        lines.append(f"  title = {{{bibtex_escape(metadata.title)}}},")
+        fields["title"] = metadata.title
     if metadata.author:
-        lines.append(f"  author = {{{bibtex_escape(metadata.author)}}},")
+        persons["author"] = [Person(metadata.author)]
     if metadata.isbn:
-        lines.append(f"  isbn = {{{bibtex_escape(metadata.isbn)}}},")
+        fields["isbn"] = metadata.isbn
     if metadata.publisher:
-        lines.append(f"  publisher = {{{bibtex_escape(metadata.publisher)}}},")
+        fields["publisher"] = metadata.publisher
     if metadata.pub_date:
         m = re.search(r"\d{4}", metadata.pub_date)
         if m:
-            lines.append(f"  year = {{{m.group(0)}}},")
+            fields["year"] = m.group(0)
     if metadata.tags:
-        lines.append(f"  keywords = {{{bibtex_escape(', '.join(metadata.tags))}}},")
+        fields["keywords"] = ", ".join(metadata.tags)
 
-    lines.append(f"  howpublished = {{{book.format} ebook}},")
-    lines.append("}")
-    return "\n".join(lines)
+    return Entry("book", fields=fields, persons=persons)
+
+
+def format_single_entry(metadata: Metadata, book: Book) -> str:
+    key = _make_entry_key(metadata, book)
+    entry = _make_entry(metadata, book)
+    bib_data = BibliographyData(entries={key: entry})
+    return bib_data.to_string("bibtex")
 
 
 def export_bibtex(entries: list[tuple[Book, Metadata]], output_path: Path) -> None:
+    bib_entries: dict[str, Entry] = {}
+    for book, meta in entries:
+        key = _make_entry_key(meta, book)
+        bib_entries[key] = _make_entry(meta, book)
+
+    bib_data = BibliographyData(entries=bib_entries)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    bib_entries = [format_single_entry(meta, book) for book, meta in entries]
-    content = "\n\n".join(bib_entries) + "\n"
-    output_path.write_text(content, encoding="utf-8")
+    output_path.write_text(bib_data.to_string("bibtex"), encoding="utf-8")

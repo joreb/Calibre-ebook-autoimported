@@ -223,10 +223,10 @@ def test_import_writes_bibtex_file(
     assert bib.exists()
     content = bib.read_text(encoding="utf-8")
     assert "@book{" in content
-    assert "title = {{Test Book}}" in content
-    assert "author = {{Jane Doe}}" in content
-    assert "isbn = {{9781234567890}}" in content
-    assert "year = {2024}" in content
+    assert 'title = "Test Book"' in content
+    assert 'author = "Doe, Jane"' in content
+    assert 'isbn = "9781234567890"' in content
+    assert 'year = "2024"' in content
     assert "Exported 1 BibTeX entries" in result.stdout
 
 

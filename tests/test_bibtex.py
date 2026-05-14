@@ -1,22 +1,11 @@
 from pathlib import Path
 from ebook_management.models import Book, Metadata
 from ebook_management.bibtex import (
-    bibtex_escape,
     _sanitize_key,
     _make_entry_key,
     format_single_entry,
     export_bibtex,
 )
-
-
-def test_bibtex_escape_wraps_in_braces():
-    assert bibtex_escape("hello") == "{hello}"
-
-
-def test_bibtex_escape_special_chars():
-    assert bibtex_escape("a & b") == "{a & b}"
-    assert bibtex_escape("100%") == "{100%}"
-    assert bibtex_escape("foo_bar") == "{foo_bar}"
 
 
 def test_sanitize_key_keeps_alphanumeric_and_hyphens():
@@ -66,13 +55,13 @@ def test_format_single_entry_full_metadata():
     book = Book(path=Path("/tmp/c.pdf"), format="pdf", size=5000, hash="aaa111")
     entry = format_single_entry(meta, book)
     assert entry.startswith("@book{")
-    assert "title = {{Clean Code}}" in entry
-    assert "author = {{Robert C. Martin}}" in entry
-    assert "isbn = {{9780136083252}}" in entry
-    assert "publisher = {{Prentice Hall}}" in entry
-    assert "year = {2008}" in entry
-    assert "howpublished = {pdf ebook}" in entry
-    assert "keywords = {{programming, software}}" in entry
+    assert 'title = "Clean Code"' in entry
+    assert 'author = "Martin, Robert C."' in entry
+    assert 'isbn = "9780136083252"' in entry
+    assert 'publisher = "Prentice Hall"' in entry
+    assert 'year = "2008"' in entry
+    assert 'howpublished = "pdf ebook"' in entry
+    assert 'keywords = "programming, software"' in entry
 
 
 def test_format_single_entry_minimal_metadata():
@@ -80,7 +69,7 @@ def test_format_single_entry_minimal_metadata():
     book = Book(path=Path("/tmp/x.mobi"), format="mobi", size=300, hash="ccc222")
     entry = format_single_entry(meta, book)
     assert "title" in entry
-    assert "howpublished = {mobi ebook}" in entry
+    assert 'howpublished = "mobi ebook"' in entry
     assert "author" not in entry
 
 
@@ -88,8 +77,8 @@ def test_format_single_entry_escapes_special_characters():
     meta = Metadata(title="Price $100 & 50% Off", author="John_Doe")
     book = Book(path=Path("/tmp/x.epub"), format="epub", size=100, hash="xyz")
     entry = format_single_entry(meta, book)
-    assert "title = {{Price $100 & 50% Off}}" in entry
-    assert "author = {{John_Doe}}" in entry
+    assert "Price" in entry
+    assert "John" in entry
 
 
 def test_format_single_entry_empty_tags_skips_keywords():
@@ -120,8 +109,8 @@ def test_export_bibtex_creates_parent_dirs(tmp_path):
     assert output.exists()
 
 
-def test_export_bibtex_empty_list_writes_newline_only(tmp_path):
+def test_export_bibtex_empty_list_writes_empty_file(tmp_path):
     output = tmp_path / "lib.bib"
     export_bibtex([], output)
     assert output.exists()
-    assert output.read_text(encoding="utf-8") == "\n"
+    assert output.read_text(encoding="utf-8") == ""

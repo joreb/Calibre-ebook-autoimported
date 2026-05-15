@@ -71,17 +71,18 @@ def _extract_epub_metadata(epub_path: Path) -> Metadata:
 
 def _extract_pdf_metadata(pdf_path: Path) -> Metadata:
     try:
-        import pdfplumber
+        import fitz
     except ImportError:
         return Metadata()
 
     try:
-        with pdfplumber.open(pdf_path) as pdf:
-            info = pdf.metadata or {}
-            return Metadata(
-                title=info.get("Title"),
-                author=info.get("Author"),
-            )
+        doc = fitz.open(str(pdf_path))
+        info = doc.metadata or {}
+        doc.close()
+        return Metadata(
+            title=info.get("title"),
+            author=info.get("author"),
+        )
     except Exception:
         return Metadata()
 
@@ -105,10 +106,15 @@ def extract_metadata(book: Book, isbn_scan_pages: int = 5) -> Metadata:
 def _read_book_text(book: Book, max_pages: int = 5) -> str | None:
     if book.format == "pdf":
         try:
-            import pdfplumber
-            with pdfplumber.open(book.path) as pdf:
-                pages = pdf.pages[:max_pages]
-                return "\n".join(p.extract_text() or "" for p in pages)
+            import fitz
+            import pymupdf4llm
+
+            doc = fitz.open(str(book.path))
+            page_count = doc.page_count
+            pages = list(range(min(max_pages, page_count)))
+            text = pymupdf4llm.to_markdown(doc, pages=pages, show_progress=False)
+            doc.close()
+            return text
         except Exception:
             return None
     if book.format == "txt":

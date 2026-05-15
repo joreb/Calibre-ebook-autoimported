@@ -14,8 +14,8 @@ level = "INFO"
 file = "ebook_import.log"
 
 [import]
-update_metadata = true
-check_hashes = true
+update_metadata = false
+check_hashes = false
 
 [bibtex]
 enabled = true

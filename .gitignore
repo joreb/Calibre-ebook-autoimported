@@ -13,3 +13,7 @@ Calibre Portable/
 # Runtime artifacts
 ebook_import.log
 ebook_management/run_history.json
+
+.claude/
+.remember/
+CLAUDE.MD

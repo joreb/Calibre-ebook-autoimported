@@ -5,7 +5,9 @@ description = "Recursively scan, enrich, and import ebooks into a Calibre librar
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "cuda-toolkit>=13.2.1",
     "msgpack>=1.1.2",
+    "onnxruntime-gpu>=1.26.0",
     "pybtex>=0.26.1",
     "pycalibre>=0.1.0",
     "pymupdf4llm>=0.0.1",

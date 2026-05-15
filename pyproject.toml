@@ -9,6 +9,7 @@ dependencies = [
     "pdfplumber>=0.11.9",
     "pybtex>=0.26.1",
     "pycalibre>=0.1.0",
+    "tqdm>=4.67.3",
     "typer>=0.25.1",
 ]
 

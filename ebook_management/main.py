@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import typer
+from tqdm import tqdm
+
 from ebook_management.config import load_config
 from ebook_management.logging_setup import setup_logging
 from ebook_management.scanner import scan_books
@@ -90,19 +92,26 @@ def import_books(
     skipped = 0
     failed = 0
     failures: list[dict] = []
-    successful_books: list = []
+    successes: list[tuple] = []
+    scan_pbar = None
 
     def _scan_progress(i: int, total: int, fp: Path) -> None:
+        nonlocal scan_pbar
         if verbose:
             typer.echo(f"  Scanning [{i + 1}/{total}] {fp.name}")
-        elif (i + 1) % 50 == 0 or i + 1 == total:
-            typer.echo(f"\r  Scanned {i + 1}/{total} files...", nl=False)
+        else:
+            if scan_pbar is None:
+                scan_pbar = tqdm(total=total, desc="Scanning", unit="files")
+            scan_pbar.update(1)
 
     books = list(scan_books(config.source, formats, library, force,
         on_progress=_scan_progress,
     ))
-    typer.echo("")  # newline after progress
+    if scan_pbar:
+        scan_pbar.close()
     total = len(books)
+
+    import_pbar = None if verbose else tqdm(total=total, desc="Importing", unit="books")
 
     for i, book in enumerate(books):
         if verbose:
@@ -117,13 +126,16 @@ def import_books(
                 typer.echo(f"  -> {status}")
             imported += 1
             if metadata.has_critical_fields:
-                successful_books.append((book, metadata))
+                successes.append((book, metadata))
+            if import_pbar:
+                import_pbar.update(1)
+                import_pbar.set_postfix(imp=imported)
             continue
 
         result = import_book(book, metadata, library)
         if result == ImportResult.SUCCESS:
             imported += 1
-            successful_books.append((book, metadata))
+            successes.append((book, metadata))
         elif result == ImportResult.SKIPPED:
             skipped += 1
             if verbose:
@@ -138,16 +150,23 @@ def import_books(
             if verbose:
                 typer.echo("  -> FAILED")
 
+        if import_pbar:
+            import_pbar.update(1)
+            import_pbar.set_postfix(imp=imported, skip=skipped, fail=failed)
+
+    if import_pbar:
+        import_pbar.close()
+
     if not dry_run:
         _save_history(imported, skipped, failed, failures)
 
     if do_bibtex:
         output_path = config.bibtex_output_path or config.library / "lib.bib"
         if dry_run:
-            typer.echo(f"Would export {len(successful_books)} BibTeX entries to {output_path}")
-        elif successful_books:
-            export_bibtex(successful_books, output_path)
-            typer.echo(f"Exported {len(successful_books)} BibTeX entries to {output_path}")
+            typer.echo(f"Would export {len(successes)} BibTeX entries to {output_path}")
+        elif successes:
+            export_bibtex(successes, output_path)
+            typer.echo(f"Exported {len(successes)} BibTeX entries to {output_path}")
 
     typer.echo(f"Imported: {imported}, Skipped: {skipped}, Failed: {failed}")
 

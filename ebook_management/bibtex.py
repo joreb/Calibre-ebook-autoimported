@@ -22,7 +22,7 @@ def _parse_authors(author_str: str) -> list[Person]:
         parts = [p.strip() for p in name.split(";") if p.strip()]
     # "Last, First." patterns joined by period+space or period
     elif re.search(r"\.,\s*[A-Z]", name):
-        parts = re.split(r"\.(?:\s+)(?=[A-Z])", name)
+        parts = re.split(r"\.\s*,?\s*(?=[A-Z])", name)
         parts = [p.strip().rstrip(".") for p in parts if p.strip()]
     # " and " or " & " separators
     elif " and " in name.lower():
@@ -40,8 +40,11 @@ def _parse_authors(author_str: str) -> list[Person]:
         try:
             persons.append(Person(part))
         except Exception:
-            # If pybtex can't parse the name, use it as-is as a literal
-            persons.append(Person(str(part)))
+            if "," in part:
+                last, first = part.split(",", 1)
+                persons.append(Person(first=first.strip(), last=last.strip()))
+            else:
+                persons.append(Person(last=part.strip()))
     return persons
 
 

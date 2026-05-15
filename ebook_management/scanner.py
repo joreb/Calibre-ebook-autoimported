@@ -23,6 +23,7 @@ def scan_books(
     library=None,
     force: bool = False,
     on_progress=None,
+    check_hashes: bool = True,
 ) -> Iterator[Book]:
     all_files = [p for p in source.rglob("*") if p.is_file()]
     supported = filter_by_format(all_files, formats)
@@ -35,7 +36,7 @@ def scan_books(
             path=file_path,
             format=file_path.suffix.lstrip(".").lower(),
             size=file_path.stat().st_size,
-            hash=compute_hash(file_path),
+            hash=compute_hash(file_path) if check_hashes else "",
         )
 
         yield book

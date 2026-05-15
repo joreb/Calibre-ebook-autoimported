@@ -155,6 +155,7 @@ def import_books(
 
     books = list(scan_books(config.source, formats, library, force,
         on_progress=_scan_progress,
+        check_hashes=config.check_hashes,
     ))
     if scan_pbar:
         scan_pbar.close()
@@ -167,7 +168,8 @@ def import_books(
             typer.echo(f"[{i + 1}/{total}] {book.path.name}")
 
         metadata = extract_metadata(book, config.isbn_scan_pages)
-        metadata = enrich_metadata(metadata, library, config.critical_fields)
+        if config.update_metadata:
+            metadata = enrich_metadata(metadata, library, config.critical_fields)
 
         if dry_run:
             status = "would import" if metadata.has_critical_fields else "missing metadata"

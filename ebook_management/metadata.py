@@ -88,7 +88,7 @@ def _extract_pdf_metadata(pdf_path: Path) -> Metadata:
         return Metadata()
 
 
-def extract_metadata(book: Book, isbn_scan_pages: int = 5) -> Metadata:
+def extract_metadata(book: Book, isbn_scan_pages: int = 5, scan_text: bool = True) -> Metadata:
     if book.format == "epub":
         metadata = _extract_epub_metadata(book.path)
     elif book.format == "pdf":
@@ -96,7 +96,7 @@ def extract_metadata(book: Book, isbn_scan_pages: int = 5) -> Metadata:
     else:
         return Metadata()
 
-    if metadata.isbn is None:
+    if scan_text and metadata.isbn is None:
         text = _read_book_text(book, max_pages=isbn_scan_pages)
         if text:
             metadata.isbn = extract_isbn_from_text(text)

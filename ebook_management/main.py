@@ -167,7 +167,7 @@ def import_books(
         if verbose:
             typer.echo(f"[{i + 1}/{total}] {book.path.name}")
 
-        metadata = extract_metadata(book, config.isbn_scan_pages)
+        metadata = extract_metadata(book, config.isbn_scan_pages, scan_text=config.update_metadata)
         if config.update_metadata:
             metadata = enrich_metadata(metadata, library, config.critical_fields)
 

@@ -4,7 +4,7 @@ Python CLI tool to recursively scan a folder for ebooks, extract/enrich metadata
 
 ## Prerequisites
 
-- **Python 3.13+** (the `pyproject.toml` requires `>=3.14`, but the tool works on 3.13 as well)
+- **Python 3.14+**
 - **[Calibre](https://calibre-ebook.com/)** -- only required for real imports (dry-run works without it)
 - **[uv](https://docs.astral.sh/uv/)** -- package manager and virtual environment tool
 
@@ -16,11 +16,11 @@ cd ebook_management
 uv sync
 ```
 
-Then edit `config.toml` to point at your source folder and Calibre library (see Configuration below).
+Edit `config.toml` to point at your source folder and Calibre library (see Configuration below).
 
 ## Configuration
 
-All settings live in `config.toml` at the project root. There are five sections:
+All settings live in `config.toml` at the project root. Five sections:
 
 ### `[paths]`
 
@@ -32,7 +32,7 @@ library = "/mnt/d/Calibre_library"
 
 | Key | Description |
 |-----|-------------|
-| `source` | Root folder scanned recursively for ebooks (read-only; never modified) |
+| `source` | Root folder scanned recursively for ebooks (read-only) |
 | `library` | Path to your Calibre library folder (must exist for real imports) |
 
 ### `[formats]`
@@ -42,7 +42,7 @@ library = "/mnt/d/Calibre_library"
 include = ["epub", "pdf", "mobi", "azw3", "djvu", "fb2", "lit", "txt", "html"]
 ```
 
-Case-insensitive list of file extensions to scan. Files with other extensions are silently ignored.
+Case-insensitive list of file extensions. Files with other extensions are silently ignored.
 
 ### `[metadata]`
 
@@ -54,8 +54,8 @@ critical_fields = ["title", "author", "isbn"]
 
 | Key | Description |
 |-----|-------------|
-| `isbn_scan_pages` | Number of pages to scan from the beginning of each PDF when searching for an ISBN |
-| `critical_fields` | Fields that must be present for a book to be considered "ready" -- if any are missing after extraction, the enricher will attempt to download them from Calibre's metadata sources |
+| `isbn_scan_pages` | Pages scanned from the start of each PDF when searching for an ISBN |
+| `critical_fields` | Fields that must be present for a book to be "ready" -- if any are missing after extraction, the enricher tries to download them from Calibre's metadata sources |
 
 ### `[logging]`
 
@@ -65,7 +65,7 @@ level = "INFO"
 file = "ebook_import.log"
 ```
 
-Produces dual output: console at `level` (typically `INFO`) and a debug-level file log at `file`.
+Dual output: console at `level` (typically `INFO`) and a debug-level file log at `file`.
 
 ### `[bibtex]`
 
@@ -77,54 +77,57 @@ enabled = true
 
 | Key | Description |
 |-----|-------------|
-| `enabled` | Whether BibTeX export runs automatically after import (`true`/`false`) |
-| `output_path` | Where to write the `.bib` file; defaults to `lib.bib` inside your Calibre library folder |
+| `enabled` | Whether BibTeX export runs automatically after import |
+| `output_path` | Where to write the `.bib` file; defaults to `lib.bib` inside your Calibre library |
 
 ## Usage
 
-Run all commands from the project root (`/mnt/d/Work/Github/ebook_management`).
+All commands run from the project root.
 
-### Dry-run (safe, works anywhere, no Calibre needed)
-
-Scans the source folder and reports what it *would* import, without touching your Calibre library:
+### Dry-run (safe, no Calibre needed)
 
 ```bash
 uv run python -m ebook_management.main import --dry-run --verbose
 ```
 
-With `--verbose`, each file is printed as it is scanned. Without it, you get a progress counter every 50 files.
+Scans the source folder and reports what it *would* import without touching your Calibre library. With `--verbose`, each file is printed as it's scanned. Without it, a tqdm progress bar shows scan and import progress.
 
 ### Real import (requires Calibre)
 
-Real imports must run inside Calibre's Python environment so the `calibre.library.db` module is available. From a **Windows terminal** (not WSL):
+From WSL2 (calibre must be installed in WSL):
+
+```bash
+uv run python -m ebook_management.main import
+```
+
+The tool automatically configures the Python path to find calibre's modules at `/usr/lib/calibre`. No `calibre-debug` wrapper needed.
+
+From Windows (if Calibre is only installed natively):
 
 ```bash
 calibre-debug -c "from ebook_management.main import app; app(['import'])"
 ```
 
-You can also pass flags inside the list:
+### Progress display
 
-```bash
-calibre-debug -c "from ebook_management.main import app; app(['import', '--verbose', '--force'])"
-```
+In **normal mode** (default), tqdm progress bars show:
+- File scanning with hash computation
+- Book importing with live `imp`/`skip`/`fail` counters
+
+In **verbose mode** (`-v`/`--verbose`), each file is printed individually.
 
 ### BibTeX export
 
-BibTeX export runs automatically after import when `bibtex.enabled = true` in `config.toml`. You can also control it explicitly:
+BibTeX export runs automatically after import when `bibtex.enabled = true`. Override per-run:
 
 ```bash
-# Force BibTeX export on
-uv run python -m ebook_management.main import --dry-run --bibtex
-
-# Suppress BibTeX export
-uv run python -m ebook_management.main import --no-bibtex
+uv run python -m ebook_management.main import --bibtex      # force on
+uv run python -m ebook_management.main import --no-bibtex   # force off
 ```
 
-Output is written to the path configured in `[bibtex].output_path` (defaults to `{library}/lib.bib`). Entries use auto-generated BibTeX keys in the format `AuthorLastNameYearFirstWordOfTitle` (e.g., `Orwell1984Nineteen`).
+Exports `@book{...}` entries using pybtex. Keys are auto-generated as `AuthorLastNameYearFirstWordOfTitle` (e.g., `Orwell1984Nineteen`), falling back to `book_<hash>` when author/title are missing.
 
 ### Check status
-
-View cumulative import history and recent failures:
 
 ```bash
 uv run python -m ebook_management.main status
@@ -142,7 +145,7 @@ Example output:
     2026-05-15T14:30:00+00:00  /mnt/d/Books/broken.epub  import failed
 ```
 
-History is stored in `ebook_management/run_history.json` (written atomically to prevent corruption).
+History is stored in `ebook_management/run_history.json` (written atomically via temp-file rename).
 
 ### All flags
 
@@ -150,30 +153,40 @@ History is stored in `ebook_management/run_history.json` (written atomically to 
 |------|-------------|
 | `--force` | Re-import files even if they already exist in the Calibre library |
 | `--dry-run` | Scan and report only -- no writes to Calibre or run history |
-| `--verbose`, `-v` | Print per-file progress during scanning and import |
+| `--verbose`, `-v` | Per-file detail output instead of tqdm progress bars |
 | `--config <path>` | Path to a config file (default: `config.toml`) |
-| `--bibtex` / `--no-bibtex` | Override the `bibtex.enabled` config setting for this run |
+| `--bibtex` / `--no-bibtex` | Override the `bibtex.enabled` config setting |
 
-## How it works
+## Pipeline
 
 ```
 Scanner -> Metadata Extractor -> Enricher -> Importer -> BibTeX Export
 ```
 
-1. **Scanner** (`scanner.py`) -- Recursively walks the source directory with `rglob`, filters by configured formats, computes a SHA-256 hash for each file, and skips books already known to the Calibre library (unless `--force` is set).
+1. **Scanner** (`scanner.py`) -- Recursively walks the source directory with `rglob`, filters by configured formats, and computes a SHA-256 hash for each file.
 
-2. **Metadata Extractor** (`metadata.py`) -- Extracts title, author, ISBN, publisher, and publication date from each book. EPUBs are parsed via ZIP+XML (OPF); PDFs are scanned with pdfplumber; ISBNs are validated (both ISBN-10 and ISBN-13).
+2. **Metadata Extractor** (`metadata.py`) -- Extracts title, author, ISBN, publisher, and publication date. EPUBs via ZIP+XML (OPF), PDFs via pdfplumber. ISBNs are validated (both ISBN-10 and ISBN-13 formats).
 
-3. **Enricher** (`enricher.py`) -- If any `critical_fields` (title, author, ISBN) are missing after extraction, calls `library.download_metadata()` to fetch them from Calibre's configured metadata sources. Failures are silent -- the original metadata is returned unchanged.
+3. **Enricher** (`enricher.py`) -- If any `critical_fields` are missing after extraction, calls `library.download_metadata()` to fetch them from Calibre's configured metadata sources. Failures are silent -- original metadata is returned unchanged.
 
-4. **Importer** (`importer.py`) -- Adds each book to the Calibre library with retry logic (3 attempts, 2-second delay). Handles `DatabaseLockedError` (retries), `DuplicateError` (skips), and general errors (logs failure).
+4. **Importer** (`importer.py`) -- Adds books via `library.add_books() [(calibre_mi, format_map)]` with retry logic (3 attempts, 2-second delay). Detects duplicates from Calibre's return value (`SKIPPED`) and handles transient failures with retries (`FAILED` on exhaustion).
 
-5. **BibTeX Export** (`bibtex.py`) -- Generates `@book` entries using pybtex with auto-generated keys (`AuthorYearTitle`). Exports to a `.bib` file after a successful import.
+5. **BibTeX Export** (`bibtex.py`) -- Generates `@book` entries using pybtex with auto-generated citation keys. Exports all successfully imported books to a `.bib` file.
 
-### Data model
+## Architecture
 
-- **Book** (`models.py`): `path`, `format`, `size`, `hash`
-- **Metadata** (`models.py`): `title`, `author`, `isbn`, `publisher`, `pub_date`, `cover_path`, `tags`
+```
+ebook_management/
+  main.py           # Typer CLI (import + status commands), run_history.json
+  models.py         # Book and Metadata dataclasses
+  config.py         # Config dataclass, TOML loader
+  logging_setup.py  # Dual console (INFO) + file (DEBUG) handlers
+  scanner.py        # Recursive rglob, format filter, SHA-256 hash
+  metadata.py       # EPUB (ZIP+XML), PDF (pdfplumber), ISBN validation
+  enricher.py       # Calls library.download_metadata() for missing critical_fields
+  importer.py       # Retry (3x, 2s delay), add_books() API, duplicate detection
+  bibtex.py         # pybtex export: autogenerated keys, @book entries
+```
 
 ## Running tests
 
@@ -181,17 +194,10 @@ Scanner -> Metadata Extractor -> Enricher -> Importer -> BibTeX Export
 uv run pytest tests/ -v
 ```
 
-All pipeline stages (scanner, metadata extractor, enricher, importer, bibtex exporter) are mocked in integration tests. Tests that reach code paths importing `calibre` use `@patch.dict("sys.modules", ...)` to stub the module, so they run anywhere without Calibre installed.
-
-Linting:
-
-```bash
-uv run ruff check .
-```
+76 tests. All pipeline stages are mocked. Tests importing `calibre` use `@patch.dict("sys.modules", ...)` so they run without Calibre installed.
 
 ## Known limitations
 
-- **Real imports require `calibre-debug`**: The `calibre.library.db` module is only available inside Calibre's embedded Python. Dry-runs work from anywhere, but actual imports must be launched via `calibre-debug` from a Windows terminal.
-- **WSL2 cross-filesystem I/O**: Scanning `/mnt/d/Books` from WSL2 goes through the 9P network filesystem layer, which is significantly slower than native NTFS access. Large libraries will be slow to scan from WSL. Consider running real imports directly from Windows.
-- **EPUB-only ISBN extraction from OPF**: Full OPF metadata parsing is only implemented for EPUB files. PDF ISBN extraction relies on text scanning (`isbn_scan_pages` from the beginning of the file), which may miss ISBNs embedded deeper in the document or encoded in non-text formats.
-- **pycalibre lacks `add_books`/`add_format`**: These APIs are not exposed by pycalibre, so the tool uses Calibre's `db_api` directly for import operations.
+- **WSL2 cross-filesystem I/O**: Scanning `/mnt/d/` from WSL2 goes through the 9P protocol, which is slower than native NTFS. Large libraries will be slow to scan.
+- **PDF metadata is structural only**: Title/author extraction from PDFs relies on embedded metadata, not content parsing. Many PDFs will have missing titles/authors after extraction.
+- **Per-book metadata enrichment**: `library.download_metadata()` is called individually per book -- large imports will be slow due to network round-trips.

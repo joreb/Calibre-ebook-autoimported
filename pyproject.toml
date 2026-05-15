@@ -1,7 +1,7 @@
 [project]
 name = "ebook-management"
 version = "0.1.0"
-description = "Add your description here"
+description = "Recursively scan, enrich, and import ebooks into a Calibre library with BibTeX export"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
@@ -17,3 +17,6 @@ dependencies = [
 dev = [
     "pytest>=9.0.3",
 ]
+
+[project.scripts]
+ebook-mgmt = "ebook_management.main:app"

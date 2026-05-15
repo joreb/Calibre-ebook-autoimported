@@ -1,4 +1,8 @@
 import json
+import os
+import platform
+import shutil
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -17,18 +21,63 @@ from ebook_management.bibtex import export_bibtex
 app = typer.Typer()
 
 
+def _find_calibre_debug() -> str | None:
+    """Locate calibre-debug for the current OS."""
+    system = platform.system()
+
+    if system == "Windows":
+        names = ["calibre-debug.exe", "calibre-debug.bat"]
+        for root in [
+            os.environ.get("ProgramFiles", "C:\\Program Files"),
+            os.environ.get("ProgramFiles(x86)", "C:\\Program Files (x86)"),
+        ]:
+            for folder in ["Calibre2", "calibre"]:
+                exe = os.path.join(root, folder, "calibre-debug.exe")
+                if os.path.isfile(exe):
+                    return exe
+    elif system == "Darwin":
+        names = [
+            "/Applications/calibre.app/Contents/MacOS/calibre-debug",
+            "calibre-debug",
+        ]
+    else:
+        names = ["calibre-debug"]
+
+    for name in names:
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
 def _setup_calibre() -> None:
-    sys.extensions_location = "/usr/lib/calibre/calibre/plugins"
-    sys.resources_location = "/usr/share/calibre"
-    for p in [
-        "/usr/lib/calibre",
-        "/usr/bin",
-        "/usr/lib/python3/dist-packages",
-        "/usr/local/lib/python3.14/dist-packages",
-        "/usr/lib/python3.14/dist-packages",
-    ]:
-        if p not in sys.path:
-            sys.path.insert(0, p)
+    """Discover calibre paths via calibre-debug --paths and configure sys."""
+    calibre_bin = _find_calibre_debug()
+    if calibre_bin is None:
+        return
+
+    try:
+        result = subprocess.run(
+            [calibre_bin, "--paths"],
+            capture_output=True, text=True, timeout=10,
+        )
+    except Exception:
+        return
+
+    paths: dict[str, str] = {}
+    for line in result.stdout.strip().splitlines():
+        if "=" in line:
+            key, value = line.split("=", 1)
+            paths[key] = value
+
+    if "CALIBRE_EXTENSIONS_PATH" in paths:
+        sys.extensions_location = paths["CALIBRE_EXTENSIONS_PATH"]
+    if "CALIBRE_RESOURCES_PATH" in paths:
+        sys.resources_location = paths["CALIBRE_RESOURCES_PATH"]
+    if "CALIBRE_PYTHON_PATH" in paths:
+        for p in paths["CALIBRE_PYTHON_PATH"].split(os.pathsep):
+            if p and p not in sys.path:
+                sys.path.insert(0, p)
 HISTORY_PATH = Path(__file__).parent / "run_history.json"
 MAX_FAILURES = 50
 

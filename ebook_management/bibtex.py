@@ -10,6 +10,41 @@ def _sanitize_key(text: str) -> str:
     return re.sub(r"[^a-zA-Z0-9-]", "", text)
 
 
+def _parse_authors(author_str: str) -> list[Person]:
+    """Split a multi-author string into individual Person objects.
+
+    Handles separators: semicolons, period-space after initials,
+    and ' and ' / ' & ' between names.
+    """
+    name = author_str.strip()
+    # Try semicolons first (common in OPF/calibre metadata)
+    if ";" in name:
+        parts = [p.strip() for p in name.split(";") if p.strip()]
+    # "Last, First." patterns joined by period+space or period
+    elif re.search(r"\.,\s*[A-Z]", name):
+        parts = re.split(r"\.(?:\s+)(?=[A-Z])", name)
+        parts = [p.strip().rstrip(".") for p in parts if p.strip()]
+    # " and " or " & " separators
+    elif " and " in name.lower():
+        parts = [p.strip() for p in re.split(r"\s+and\s+", name, flags=re.IGNORECASE) if p.strip()]
+    elif " & " in name:
+        parts = [p.strip() for p in name.split(" & ") if p.strip()]
+    else:
+        parts = [name]
+
+    persons = []
+    for part in parts:
+        part = part.strip().rstrip(".").rstrip(",")
+        if not part:
+            continue
+        try:
+            persons.append(Person(part))
+        except Exception:
+            # If pybtex can't parse the name, use it as-is as a literal
+            persons.append(Person(str(part)))
+    return persons
+
+
 def _make_entry_key(metadata: Metadata, book: Book) -> str:
     if metadata.author and metadata.title:
         author_last = metadata.author.strip().split()[-1]
@@ -32,7 +67,7 @@ def _make_entry(metadata: Metadata, book: Book) -> Entry:
     if metadata.title:
         fields["title"] = metadata.title
     if metadata.author:
-        persons["author"] = [Person(metadata.author)]
+        persons["author"] = _parse_authors(metadata.author)
     if metadata.isbn:
         fields["isbn"] = metadata.isbn
     if metadata.publisher:

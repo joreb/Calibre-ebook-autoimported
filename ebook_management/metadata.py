@@ -1,3 +1,4 @@
+import os
 import re
 import zipfile
 from pathlib import Path
@@ -106,6 +107,7 @@ def extract_metadata(book: Book, isbn_scan_pages: int = 5) -> Metadata:
 def _read_book_text(book: Book, max_pages: int = 5) -> str | None:
     if book.format == "pdf":
         try:
+            os.environ.setdefault("ORT_DISABLE_GPU", "1")
             import fitz
             import pymupdf4llm
 
